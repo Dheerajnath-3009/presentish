@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
-import { fromBackup, toBackup } from '../src/core/backup';
+import { fromBackup, readState, toBackup } from '../src/core/backup';
 import { planVerdict, reminders, shareText, subjectHero, todayHero, verdict } from '../src/core/copy';
 import { addDays, clock, clock12, dow, longDate, mondayOf } from '../src/core/date';
 import { derive, planSkip } from '../src/core/derive';
@@ -155,5 +155,17 @@ describe('every shipped timetable', () => {
       expect(d.items.length).toBeGreaterThan(50); expect(s.slots.every((x) => x.start < x.end && s.subjects.some((u) => u.id === x.subjectId))).toBe(true);
       expect(fromBackup(toBackup(s))).toEqual(s);
     }
+  });
+});
+
+describe('times that depend on the batch', () => {
+  const of = (sem: number, prog: string) => A.startSemester(emptyState(), A.timetables.templates.find((t) => t.semester === sem && t.program === prog)!);
+  it('flags only the classes that differ between batches, and never a lecture', () => {
+    const s = of(3, 'BCS'), g = A.guesses(s, A.timetables.start);
+    expect(g.length).toBe(4);
+    for (const t of A.timetables.templates) expect(A.guesses(of(t.semester, t.program), A.timetables.start).filter((x) => x.kind === 'L')).toEqual([]);
+    expect(A.guesses(of(5, 'BEE'), A.timetables.start)).toEqual([]);
+    expect(A.guesses(A.confirmTimes(s), A.timetables.start)).toEqual([]);
+    expect(readState(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
 });

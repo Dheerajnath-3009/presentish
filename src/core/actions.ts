@@ -9,15 +9,20 @@ export const timetables = data as { label: string; test: boolean; start: string;
 let n = 0;
 export const newId = (p: string) => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
 
+const slotText = (x: (string | number)[]) => x.join();
 export function startSemester(s: State, t: Template): State {
+  const others = timetables.templates.filter((x) => x.semester === t.semester && x.program === t.program && x !== t).map((x) => new Set(x.slots.map(slotText)));
   const id = (code: string) => `s-${code}`;
   return {
     ...s, marks: {}, holidays: {}, base: null, extras: [],
     setup: { program: t.program, semester: t.semester, batch: t.batch, start: timetables.start, end: timetables.end },
     subjects: t.subjects.map(([code, name]) => ({ id: id(code), code, name })),
-    slots: t.slots.map((x, i) => ({ id: `w${i}`, subjectId: id(String(x[0])), kind: x[1] as Kind, day: x[2] as number, start: String(x[3]), end: String(x[4]) })),
+    slots: t.slots.map((x, i) => ({ id: `w${i}`, subjectId: id(String(x[0])), kind: x[1] as Kind, day: x[2] as number, start: String(x[3]), end: String(x[4]), ...(others.every((o) => o.has(slotText(x))) ? {} : { guess: true }) })),
   };
 }
+/** Classes still coming whose time depends on the batch and has not been confirmed. */
+export const guesses = (s: State, today: string) => s.slots.filter((x) => x.guess && (!x.until || x.until >= today));
+export const confirmTimes = (s: State): State => ({ ...s, slots: s.slots.map(({ guess: _, ...x }) => x) });
 export function mark(s: State, key: string, status: Status | null): State {
   const marks = { ...s.marks };
   if (status) marks[key] = status; else delete marks[key];

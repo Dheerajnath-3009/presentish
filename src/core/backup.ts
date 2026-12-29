@@ -25,7 +25,7 @@ export function readState(raw: unknown): State {
   }
   out.subjects = arr(x.subjects).map((s: any) => { need(str(s.id) && str(s.code) && typeof s.name === 'string' && (s.target === undefined || inTarget(s.target))); return s; });
   const cls = (c: any) => { need(str(c.id) && str(c.subjectId) && KINDS.includes(c.kind) && isTime(c.start) && isTime(c.end)); return c; };
-  out.slots = arr(x.slots).map((c: any) => { cls(c); need(c.day >= 0 && c.day <= 6 && (!c.from || isDate(c.from)) && (!c.until || isDate(c.until)) && (!c.ex || arr(c.ex).every(isDate))); return c; });
+  out.slots = arr(x.slots).map((c: any) => { cls(c); need(c.day >= 0 && c.day <= 6 && (!c.from || isDate(c.from)) && (!c.until || isDate(c.until)) && (!c.ex || arr(c.ex).every(isDate)) && (c.guess === undefined || c.guess === true)); return c; });
   out.extras = arr(x.extras).map((c: any) => { cls(c); need(isDate(c.date)); return c; });
   out.marks = rec(x.marks); need(Object.values(out.marks).every((m) => m === 'P' || m === 'A' || m === 'C'));
   out.holidays = rec(x.holidays); need(Object.entries(out.holidays).every(([d, name]) => isDate(d) && typeof name === 'string'));

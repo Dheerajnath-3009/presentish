@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { mark, setHoliday } from '../core/actions';
+import { guesses, mark, setHoliday } from '../core/actions';
 import { compOf, overallLine, planVerdict, todayHero, verdict } from '../core/copy';
 import { addDays, clock, dayNum, DAYS, dow, longDate, mondayOf, MONTHS, monthName } from '../core/date';
 import { planSkip, type Item } from '../core/derive';
@@ -37,7 +37,7 @@ function ClassRow({ i }: { i: Item }) {
   if (!locked && !future && (open || !i.status)) return (
     <div class="card">
       <button type="button" class="cardtop" onClick={edit} aria-label={`Edit ${i.subject.code}, ${clock(i.start)}`}>
-        <span><b>{i.subject.code}</b> <small>{KIND[i.kind]}, {clock(i.start)} to {clock(i.end)}</small></span>
+        <span><b>{i.subject.code}</b> <small>{KIND[i.kind]}, {clock(i.start)} to {clock(i.end)}{i.guess ? '?' : ''}</small></span>
         <small class={`verdict ${v.tone}`}>{c.held ? `${pctText(c.attended, c.held, c.target)}, ` : ''}{v.text.toLowerCase().replace('can ', '').replace('attend next', 'need')}</small>
       </button>
       <div class="three">
@@ -47,7 +47,7 @@ function ClassRow({ i }: { i: Item }) {
   );
   return (
     <div class="row">
-      <span class="time">{clock(i.start)}<small>{clock(i.end)}</small></span>
+      <span class="time">{clock(i.start)}<small>{clock(i.end)}{i.guess ? '?' : ''}</small></span>
       <button type="button" class="rowmain" onClick={edit} aria-label={`Edit ${i.subject.code}, ${clock(i.start)}`}><span><b>{i.subject.code}</b> <small>{KIND[i.kind]}</small></span><small>{c.held ? `${pctText(c.attended, c.held, c.target)}, ${v.text.toLowerCase()}` : v.text}</small></button>
       {i.holiday ? <span class="chip mute">Holiday</span> : i.inTotals ? <span class="chip mute">In totals</span>
         : i.status ? <button type="button" class={`chip s${i.status}`} aria-label={`${WORD[i.status]}, change`} onClick={() => (future ? pick(null) : setOpen(true))}><Icon n={ICON[i.status]} s={18} w={2.8} />{WORD[i.status]}</button>
@@ -83,6 +83,7 @@ export function Today({ day }: { day: string | null }) {
       </header>
       <main class="pad list">
         {older.length > 0 && <button type="button" class="nudge" onClick={() => showDay(older[0].date)}><span><b>{older.length} older {older.length === 1 ? 'class needs' : 'classes need'} marking</b><small>Start with {longDate(older[0].date)}</small></span><Icon n="chev" s={18} /></button>}
+        {guesses(s, now.date).length > 0 && <button type="button" class="nudge" onClick={() => go({ name: 'timetable' })}><span><b>Check your lab and tutorial times</b><small>They depend on your batch, so these may be off.</small></span><Icon n="chev" s={18} /></button>}
         {items.map((i) => <ClassRow key={i.key} i={i} />)}
         {!items.length && <button type="button" class="big soft" onClick={() => go({ name: 'class', date })}>Add a class</button>}
         {date !== now.date && <button type="button" class="link" onClick={() => showDay(null)}>Back to today</button>}

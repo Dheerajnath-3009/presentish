@@ -5,8 +5,8 @@ export const KIND: Record<Kind, string> = { L: 'Lecture', P: 'Lab', T: 'Tutorial
 export const kindMany = (k: Kind, n = 2) => KIND[k].toLowerCase() + (n === 1 ? '' : 's');
 
 export interface Subject { id: string; code: string; name: string; target?: number }
-/** A weekly class. `from` and `until` are inclusive; `ex` lists dates it was removed from. */
-export interface Slot { id: string; subjectId: string; kind: Kind; day: number; start: string; end: string; from?: string; until?: string; ex?: string[] }
+/** A weekly class. `from` and `until` are inclusive; `ex` lists dates it was removed from. `guess`: this lab or tutorial is at another time for other batches, and nobody has confirmed it yet. */
+export interface Slot { id: string; subjectId: string; kind: Kind; day: number; start: string; end: string; from?: string; until?: string; ex?: string[]; guess?: boolean }
 export interface Extra { id: string; subjectId: string; kind: Kind; date: string; start: string; end: string }
 export interface Total { attended: number; held: number }
 export interface Settings {

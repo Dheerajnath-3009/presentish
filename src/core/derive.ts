@@ -4,7 +4,7 @@ import { compKey, KINDS, type Kind, type State, type Status, type Subject } from
 
 export interface Item {
   key: string; date: string; subject: Subject; kind: Kind; start: string; end: string;
-  slotId?: string; extraId?: string; status: Status | null; holiday: boolean;
+  slotId?: string; extraId?: string; guess?: boolean; status: Status | null; holiday: boolean;
   /** Before the typed-in totals start, so it is already part of them. */
   inTotals: boolean;
 }
@@ -37,7 +37,7 @@ export function derive(s: State, now: Now): Derived {
       const w = dow(d);
       for (const x of s.slots) {
         if (x.day !== w || !subs.has(x.subjectId) || (x.from && d < x.from) || (x.until && d > x.until) || x.ex?.includes(d)) continue;
-        items.push({ ...mk(`${x.id}@${d}`, d, x.subjectId, x.kind, x.start, x.end), slotId: x.id });
+        items.push({ ...mk(`${x.id}@${d}`, d, x.subjectId, x.kind, x.start, x.end), slotId: x.id, guess: x.guess });
       }
     }
   }

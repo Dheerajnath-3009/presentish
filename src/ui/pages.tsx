@@ -22,12 +22,10 @@ export function Setup({ again }: { again?: boolean }) {
   const all = A.timetables.templates;
   const [sem, setSem] = useState<number | null>(null);
   const [prog, setProg] = useState<string | null>(null);
-  const [batch, setBatch] = useState<string | null>(null);
   const uniq = <T,>(xs: T[]) => [...new Set(xs)];
   const progs = uniq(all.filter((t) => t.semester === sem).map((t) => t.program));
-  const batches = all.filter((t) => t.semester === sem && t.program === prog).map((t) => t.batch);
-  const b = batches.length === 1 ? batches[0] : batch;
-  const t = all.find((x) => x.semester === sem && x.program === prog && x.batch === b);
+  // Only semester and branch are asked. Where the timetable has several batches, the first one is used.
+  const t = all.find((x) => x.semester === sem && x.program === prog);
   const finish = () => {
     if (!t) return;
     update((s) => A.startSemester(s, t));
@@ -39,9 +37,8 @@ export function Setup({ again }: { again?: boolean }) {
       {again && <div class="pagebar"><IconButton n="x" label="Close" onClick={back} /></div>}
       <main class="pad form">
         <div class="split"><h1>Which classes are yours?</h1><Face mood="happy" size={92} /></div>
-        <Group label="Semester"><Pills label="Semester" cols={5} options={uniq(all.map((x) => x.semester)).sort((x, y) => x - y).map((v) => ({ v, t: String(v) }))} value={sem} onPick={(v) => { setSem(v); setProg(null); setBatch(null); }} /></Group>
-        {sem !== null && <Group label="Branch"><Pills label="Branch" cols={progs.some((x) => x.length > 6) ? 2 : 3} options={progs.map((v) => ({ v, t: v }))} value={prog} onPick={(v) => { setProg(v); setBatch(null); }} /></Group>}
-        {batches.length > 1 && <Group label="Batch"><Pills label="Batch" cols={4} options={batches.map((v) => ({ v, t: v }))} value={batch} onPick={setBatch} /></Group>}
+        <Group label="Semester"><Pills label="Semester" cols={5} options={uniq(all.map((x) => x.semester)).sort((x, y) => x - y).map((v) => ({ v, t: String(v) }))} value={sem} onPick={(v) => { setSem(v); setProg(null); }} /></Group>
+        {sem !== null && <Group label="Branch"><Pills label="Branch" cols={progs.some((x) => x.length > 6) ? 2 : 3} options={progs.map((v) => ({ v, t: v }))} value={prog} onPick={setProg} /></Group>}
         {again && <p>This replaces your subjects, classes and attendance. Save a backup first if you want to keep them.</p>}
         <div class="foot"><Big kind="white" disabled={!t} onClick={finish}>Show my classes</Big><p class="center">{A.timetables.test ? 'Test classes for now: last semester’s timetable, until the new one is out.' : 'No sign-in. Everything stays on this iPhone.'}</p></div>
       </main>
@@ -135,7 +132,9 @@ export function ClassForm(r: { date?: string; slotId?: string; extraId?: string;
   const problem = !subjectId ? 'Add a subject first.' : !start || !end ? 'Pick a start and an end time.' : start >= end ? 'It has to end after it starts.' : !byDay && !isDate(date) ? 'Pick a date.' : '';
   const base = { subjectId, kind, start, end };
   // Whole-class edits apply from today, so attendance already marked stays put.
-  const from = s.setup && s.setup.start > now.date ? s.setup.start : now.date;
+  // A guessed time that nobody has marked yet was wrong from the start, so that one is fixed for the whole semester.
+  const unused = !!slot?.guess && !Object.keys(s.marks).some((k) => k.startsWith(`${slot.id}@`));
+  const from = s.setup && (unused || s.setup.start > now.date) ? s.setup.start : now.date;
   const j = s.settings.jokes;
   const done = (text: string, fn: (x: typeof s) => typeof s) => { const before = getState(); update(fn); back(); toast(text, () => update(() => before)); };
   const save = () => {
@@ -253,13 +252,14 @@ export function Timetable() {
     if (next.start > next.end || Date.parse(next.end) - Date.parse(next.start) > 399 * 86400000) return toast('The semester has to end after it starts, within a year.');
     update((x) => ({ ...x, setup: next }));
   };
-  const live = s.slots.filter((x) => !x.until || x.until >= now.date);
+  const live = s.slots.filter((x) => !x.until || x.until >= now.date), unsure = A.guesses(s, now.date).length;
   return (
     <Page>
       <h1>Timetable</h1>
-      <p class="mute">{u.program}, semester {u.semester}{u.batch === 'ALL' ? '' : `, batch ${u.batch}`}. Tap a class to change it from today on.</p>
+      <p class="mute">{u.program}, semester {u.semester}. Tap a class to change it from today on.</p>
       <div class="two"><Field label="Semester starts"><input type="date" value={u.start} onChange={(e) => set('start', e.currentTarget.value)} /></Field><Field label="Semester ends"><input type="date" value={u.end} onChange={(e) => set('end', e.currentTarget.value)} /></Field></div>
-      {[1, 2, 3, 4, 5, 6, 0].map((w) => { const xs = live.filter((x) => x.day === w).sort((a, b) => a.start.localeCompare(b.start)); return xs.length > 0 && <section key={w}><h2>{DAYS[w]}</h2>{xs.map((x) => <button type="button" class="line" key={x.id} onClick={() => go({ name: 'class', slotId: x.id, weekly: true })}><b>{s.subjects.find((y) => y.id === x.subjectId)?.code} <small>{KIND[x.kind]}</small></b><span>{clock(x.start)} to {clock(x.end)}</span></button>)}</section>; })}
+      {unsure > 0 && <div class="check"><b>{unsure} {unsure === 1 ? 'time needs' : 'times need'} a check</b><p>Labs and tutorials run at different times for each batch. Tap the ones marked Check to fix them.</p><button type="button" onClick={() => update(A.confirmTimes)}>These times are right</button></div>}
+      {[1, 2, 3, 4, 5, 6, 0].map((w) => { const xs = live.filter((x) => x.day === w).sort((a, b) => a.start.localeCompare(b.start)); return xs.length > 0 && <section key={w}><h2>{DAYS[w]}</h2>{xs.map((x) => <button type="button" class="line" key={x.id} onClick={() => go({ name: 'class', slotId: x.id, weekly: true })}><b>{s.subjects.find((y) => y.id === x.subjectId)?.code} <small>{KIND[x.kind]}</small></b><span>{x.guess && <em class="tag">Check</em>}{clock(x.start)} to {clock(x.end)}</span></button>)}</section>; })}
       <Big kind="soft" onClick={() => go({ name: 'class', weekly: true })}>Add a weekly class</Big>
     </Page>
   );
@@ -275,7 +275,7 @@ export function Settings() {
   return (
     <Page>
       <h1>Settings</h1>
-      <section><h2>Classes</h2><div class="group"><Row t="Timetable" v={`${u.program}, sem ${u.semester}${u.batch === 'ALL' ? '' : `, ${u.batch}`}`} on={() => go({ name: 'timetable' })} /><Row t="Attendance so far" on={() => go({ name: 'totals' })} />
+      <section><h2>Classes</h2><div class="group"><Row t="Timetable" v={`${u.program}, sem ${u.semester}`} on={() => go({ name: 'timetable' })} /><Row t="Attendance so far" on={() => go({ name: 'totals' })} />
         <div class="slider in"><div><span><b>Target</b> <small>for each class type</small></span><strong>{g.target}%</strong></div><input type="range" aria-label="Target" min={50} max={95} step={5} value={g.target} onInput={(e) => set({ target: +e.currentTarget.value })} /></div></div></section>
       <section><h2>Vibe</h2><div class="group"><div class="in"><Switch on={g.jokes} onChange={(jokes) => set({ jokes })} title="Jokes and slang" /></div><div class="in look"><b>Appearance</b><Pills label="Appearance" cols={3} options={[{ v: 'auto', t: 'Auto' }, { v: 'light', t: 'Light' }, { v: 'dark', t: 'Dark' }]} value={g.look} onPick={(look) => set({ look })} /></div></div></section>
       <section><h2>Your data</h2><div class="group">

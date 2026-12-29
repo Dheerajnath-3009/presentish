@@ -107,3 +107,5 @@ section .pills{margin:8px 0 4px}section>.small{margin-top:10px}section{flex:none
 .verdict{flex:none}.comp em{letter-spacing:-.1px}
 @media(max-width:350px){.herotext h1.xl{font-size:32px}.hero .face{width:78px}.comp em{font-size:13px}.comp{grid-template-columns:80px minmax(0,1fr) 42px 90px}}
 @media(max-width:350px){.thead,.trow{grid-template-columns:minmax(0,1fr) 60px 60px 46px;gap:8px}}
+.check{background:var(--orsoft);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}.check b{color:var(--ortx);font-size:17px}.check p{font-size:15px}.check button{align-self:flex-start;min-height:44px;font-weight:700;color:var(--btx)}
+.tag{background:var(--orsoft);color:var(--ortx);font-weight:700;font-size:13px;border-radius:8px;padding:3px 8px;margin-right:8px}
