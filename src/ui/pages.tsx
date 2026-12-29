@@ -270,7 +270,7 @@ export function Settings() {
   const set = (p: Partial<typeof g>) => update((x) => ({ ...x, settings: { ...x.settings, ...p } }));
   const pick = useRef<HTMLInputElement>(null);
   const [incoming, setIncoming] = useState<ReturnType<typeof fromBackup> | null>(null);
-  const read = async (f?: File) => { if (!f) return; try { setIncoming(fromBackup(await f.text())); } catch { toast('That file isn’t a Bunkmate backup.'); } };
+  const read = async (f?: File) => { if (!f) return; try { setIncoming(fromBackup(await f.text())); } catch { toast('That file isn’t a backup from this app.'); } };
   const Row = ({ t, v, on }: { t: string; v?: string; on: () => void }) => <button type="button" onClick={on}><b>{t}</b><span>{v}<Icon n="chev" s={16} /></span></button>;
   return (
     <Page>
@@ -279,7 +279,7 @@ export function Settings() {
         <div class="slider in"><div><span><b>Target</b> <small>for each class type</small></span><strong>{g.target}%</strong></div><input type="range" aria-label="Target" min={50} max={95} step={5} value={g.target} onInput={(e) => set({ target: +e.currentTarget.value })} /></div></div></section>
       <section><h2>Vibe</h2><div class="group"><div class="in"><Switch on={g.jokes} onChange={(jokes) => set({ jokes })} title="Jokes and slang" /></div><div class="in look"><b>Appearance</b><Pills label="Appearance" cols={3} options={[{ v: 'auto', t: 'Auto' }, { v: 'light', t: 'Light' }, { v: 'dark', t: 'Dark' }]} value={g.look} onPick={(look) => set({ look })} /></div></div></section>
       <section><h2>Your data</h2><div class="group">
-        <Row t="Save a backup file" on={() => shareFile(new File([toBackup(s)], `bunkmate-backup-${getNow().date}.json`, { type: 'application/json' }))} />
+        <Row t="Save a backup file" on={() => shareFile(new File([toBackup(s)], `attendance-backup-${getNow().date}.json`, { type: 'application/json' }))} />
         <Row t="Restore from a file" on={() => pick.current?.click()} /><Row t="Start a new semester" on={() => go({ name: 'setup' })} /></div>
         <input ref={pick} type="file" accept=".json,application/json" hidden onChange={(e) => { read(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></section>
       {incoming && <div class="danger"><b>Replace everything with this backup?</b><p>{incoming.setup ? `${incoming.setup.program}, semester ${incoming.setup.semester}, ` : ''}{incoming.subjects.length} subjects and {Object.keys(incoming.marks).length} marked classes. What’s in the app now will be replaced.</p><button type="button" onClick={() => { const before = getState(); update(() => incoming); setIncoming(null); toast('Backup restored.', () => update(() => before)); }}>Replace with backup</button><button type="button" class="plain" onClick={() => setIncoming(null)}>Cancel</button></div>}

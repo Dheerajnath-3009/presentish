@@ -1,7 +1,7 @@
 import { isDate, isTime } from './date';
 import { defaultSettings, emptyState, KINDS, type State } from './types';
 
-export const toBackup = (s: State) => JSON.stringify({ app: 'bunkmate', savedAt: new Date().toISOString(), state: s });
+export const toBackup = (s: State) => JSON.stringify({ app: 'attendance-tracker', savedAt: new Date().toISOString(), state: s });
 
 const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length < 300;
 const count = (x: unknown) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 10000;
@@ -41,6 +41,6 @@ export function readState(raw: unknown): State {
 }
 export function fromBackup(text: string): State {
   const x = rec(JSON.parse(text));
-  need(x.app === 'bunkmate');
+  need(x.app === 'attendance-tracker');
   return readState(x.state);
 }

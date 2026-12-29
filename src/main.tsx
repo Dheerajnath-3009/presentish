@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useLayoutEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import '@fontsource-variable/figtree/wght.css';
 import '@fontsource-variable/gabarito/wght.css';
 import './style.css';
@@ -8,6 +8,8 @@ import { Calendar, Plan, Subjects, TabBar, Today } from './ui/main-tabs';
 import { ClassForm, Done, EditSubject, Holiday, Settings, Setup, Share, SubjectPage, Timetable, Totals } from './ui/pages';
 import { Toasts } from './ui/kit';
 import { back, useNav, type Route } from './ui/nav';
+import { Install } from './ui/install';
+import { goOffline, installed, isIPhone, tintStatusBar } from './platform';
 
 const Show = ({ r }: { r: Route }) => {
   switch (r.name) {
@@ -23,6 +25,12 @@ const Show = ({ r }: { r: Route }) => {
     case 'holiday': return <Holiday date={r.date} />;
   }
 };
+function tint() {
+  const layer = [...document.querySelectorAll('.layer')].pop(), top = layer?.querySelector('.hero, .screen') as HTMLElement | null, css = getComputedStyle(document.documentElement);
+  const v = (n: string) => css.getPropertyValue(n).trim(), is = (c: string) => !!top?.classList.contains(c) || !!top?.parentElement?.classList.contains(c);
+  const head = layer?.querySelector('.hero'), on = (c: string) => !!head?.classList.contains(c);
+  tintStatusBar(document.querySelector('.alarm') ? '#b83a00' : head ? (on('sunny') ? v('--yel') : on('orange') ? '#ff6a2b' : v('--hero')) : is('sunny') ? v('--yel') : is('blue') || is('setup') ? v('--hero') : v('--bg'));
+}
 function App() {
   const { s } = useApp(), { tab, stack, day } = useNav();
   const look = s.settings.look;
@@ -35,6 +43,9 @@ function App() {
     addEventListener('touchstart', down, { passive: true }); addEventListener('touchend', up);
     return () => { removeEventListener('touchstart', down); removeEventListener('touchend', up); };
   }, [stack.length]);
+  useLayoutEffect(tint);
+  const [browsing, setBrowsing] = useState(!!s.setup);
+  if (isIPhone && !installed && !browsing) return <div class="layer setup"><Install onSkip={() => setBrowsing(true)} /></div>;
   if (!s.setup) return <div class="layer setup"><Setup /></div>;
   const T = { today: <Today day={day} />, subjects: <Subjects />, plan: <Plan />, calendar: <Calendar /> }[tab];
   return <>
@@ -44,4 +55,6 @@ function App() {
 }
 const Warnings = () => { useApp(); return loadFailed || saveFailed ? <div class="alarm" role="alert">{saveFailed ? 'Your phone is out of space, so changes are not being saved.' : 'Your saved attendance couldn’t be read. A copy was kept on this phone.'}</div> : null; };
 boot();
+goOffline();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
 render(<><Warnings /><div class="stage"><App /><Toasts /></div></>, document.getElementById('app')!);

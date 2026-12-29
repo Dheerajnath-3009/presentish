@@ -132,7 +132,7 @@ describe('changing things', () => {
 describe('backup', () => {
   it('comes back identical', () => { const s = A.addExtra(design(), { subjectId: 's-DS', kind: 'T', date: '2026-10-10', start: '10:00', end: '11:00' }); expect(fromBackup(toBackup(s))).toEqual(s); });
   it('refuses broken files', () => {
-    for (const bad of ['', '{}', '[]', '{"app":"bunkmate"}', '{"app":"bunkmate","state":{"v":1}}', toBackup(design()).replace('"attended":23', '"attended":99'), toBackup(design()).replace('2026-11-20', '9999-01-01')]) expect(() => fromBackup(bad)).toThrow();
+    for (const bad of ['', '{}', '[]', '{"app":"attendance-tracker"}', '{"app":"attendance-tracker","state":{"v":1}}', toBackup(design()).replace('"attended":23', '"attended":99'), toBackup(design()).replace('2026-11-20', '9999-01-01')]) expect(() => fromBackup(bad)).toThrow();
   });
 });
 describe('reminders', () => {
