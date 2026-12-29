@@ -1,0 +1,13 @@
+# Bunkmate (working name)
+Offline college attendance tracker. Preact + TypeScript + Vite. No server, no account; data stays in the app's local storage.
+
+- `npm ci`, `npm run dev`, `npm run check`, `npm test`, `npm run build` (output in `dist/`)
+- `src/core` holds the attendance rules (tested), `src/ui` the screens, `src/platform.ts` everything that touches the phone.
+
+## Putting in a new timetable
+`python3 scripts/import-timetables.py SOURCE.json START END LABEL` writes `src/data/timetables.json`.
+Set `test` to false there once the timetable is the real one, so the "Test classes for now" line goes away.
+
+## Rules
+- Lectures, labs and tutorials are counted separately, each against the target (75% by default). A 2-hour lab is one class.
+- percent = present / (present + absent). Cancelled classes and holidays do not count.
