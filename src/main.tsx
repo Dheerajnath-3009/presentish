@@ -9,6 +9,7 @@ import { ClassForm, Done, EditSubject, Holiday, Settings, Setup, Share, SubjectP
 import { Toasts } from './ui/kit';
 import { back, useNav, type Route } from './ui/nav';
 import { Install } from './ui/install';
+import { onTestClasses } from './core/actions';
 import { goOffline, installed, isIPhone, tintStatusBar } from './platform';
 
 const Show = ({ r }: { r: Route }) => {
@@ -46,7 +47,7 @@ function App() {
   useLayoutEffect(tint);
   const [browsing, setBrowsing] = useState(!!s.setup);
   if (isIPhone && !installed && !browsing) return <div class="layer setup"><Install onSkip={() => setBrowsing(true)} /></div>;
-  if (!s.setup) return <div class="layer setup"><Setup /></div>;
+  if (!s.setup || onTestClasses(s)) return <div class="layer setup"><Setup real={!!s.setup} /></div>;
   const T = { today: <Today day={day} />, subjects: <Subjects />, plan: <Plan />, calendar: <Calendar /> }[tab];
   return <>
     <div class="layer" key={tab + (day ?? '')} inert={stack.length > 0}>{T}<TabBar on={tab} /></div>

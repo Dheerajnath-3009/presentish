@@ -32,6 +32,8 @@ export const isIPhone = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.t
 export function goOffline() {
   if (!import.meta.env.PROD || !('serviceWorker' in nav)) return;
   nav.serviceWorker.register('./sw.js').then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+  // A new version that arrives just as the app opens is shown right away, unless something is being typed.
+  if (nav.serviceWorker.controller) nav.serviceWorker.addEventListener('controllerchange', () => { if (performance.now() < 10000 && !document.querySelector('.over')) location.reload(); }, { once: true });
   if (installed) nav.storage?.persist?.().catch(() => {});
 }
 /** Colours the strip behind the clock and battery to match the top of the screen. */

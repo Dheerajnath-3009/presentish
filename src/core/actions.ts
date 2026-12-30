@@ -3,21 +3,21 @@ import { addDays, daysBetween } from './date';
 import data from '../data/timetables.json';
 import type { Extra, Kind, Slot, State, Status, Subject, Total } from './types';
 
-export interface Template { id: string; program: string; semester: number; batch: string; subjects: string[][]; slots: (string | number)[][] }
-export const timetables = data as { label: string; test: boolean; start: string; end: string; templates: Template[] };
+export interface Template { program: string; semester: number; subjects: string[][]; slots: (string | number)[][] }
+export const timetables = data as { id: string; test: boolean; start: string; end: string; endGuess: boolean; templates: Template[] };
+/** Set up with the made-up test classes the app had before the real timetable came out. */
+export const onTestClasses = (s: State) => !!s.setup && !s.setup.tt;
 
 let n = 0;
 export const newId = (p: string) => `${p}${Date.now().toString(36)}${(n++).toString(36)}`;
 
-const slotText = (x: (string | number)[]) => x.join();
 export function startSemester(s: State, t: Template): State {
-  const others = timetables.templates.filter((x) => x.semester === t.semester && x.program === t.program && x !== t).map((x) => new Set(x.slots.map(slotText)));
   const id = (code: string) => `s-${code}`;
   return {
     ...s, marks: {}, holidays: {}, base: null, extras: [],
-    setup: { program: t.program, semester: t.semester, batch: t.batch, start: timetables.start, end: timetables.end },
+    setup: { program: t.program, semester: t.semester, batch: 'ALL', tt: timetables.id, start: timetables.start, end: timetables.end },
     subjects: t.subjects.map(([code, name]) => ({ id: id(code), code, name })),
-    slots: t.slots.map((x, i) => ({ id: `w${i}`, subjectId: id(String(x[0])), kind: x[1] as Kind, day: x[2] as number, start: String(x[3]), end: String(x[4]), ...(others.every((o) => o.has(slotText(x))) ? {} : { guess: true }) })),
+    slots: t.slots.map((x, i) => ({ id: `w${i}`, subjectId: id(String(x[0])), kind: x[1] as Kind, day: x[2] as number, start: String(x[3]), end: String(x[4]), ...(x[5] ? { guess: true } : {}) })),
   };
 }
 /** Classes still coming whose time depends on the batch and has not been confirmed. */

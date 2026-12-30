@@ -7,8 +7,12 @@ Offline college attendance tracker. Preact + TypeScript + Vite. No server, no ac
 - `src/core` holds the attendance rules (tested), `src/ui` the screens, `src/platform.ts` everything that touches the phone.
 
 ## Putting in a new timetable
-`python3 scripts/import-timetables.py SOURCE.json START END LABEL` writes `src/data/timetables.json`.
-Set `test` to false there once the timetable is the real one, so the "Test classes for now" line goes away.
+`python3 scripts/import-pdf.py SCHEDULE.pdf ID START END [--end-is-a-guess]` reads the college's lecture schedule PDF (needs pdfplumber) and writes `src/data/timetables.json`. It stops if it can't read a box. New subjects need a name in the script.
+Phones keep the classes they were set up with. To move to a new semester, students use Settings > Start a new semester.
+
+- Labs and tutorials printed for one batch or group (BATCH I, C2, G1) use the first one, or the one in `START_GROUP`, and are marked "Check" until the student fixes or confirms the time.
+- First-year IMG is split over two sections, so it shows as "IMG with BEE" and "IMG with BMS".
+- IMG VIII has two elective hours with several choices, shown as "Elective 1" and "Elective 2".
 
 ## Rules
 - Lectures, labs and tutorials are counted separately, each against the target (75% by default). A 2-hour lab is one class.
@@ -17,4 +21,4 @@ Set `test` to false there once the timetable is the real one, so the "Test class
 ## Putting out a new version
 Build, commit `docs/` and push to `main`. Phones pick the update up the next time the app is opened online, and show it the time after that. Never change the web address: saved attendance belongs to the address, so a new one starts empty.
 
-The app asks for semester and branch only. If a branch has several batches in the source file, their lab and tutorial times differ and the app starts from the first batch and marks those times as unconfirmed until the student fixes or confirms them.
+The app asks for semester and branch only, never the batch.

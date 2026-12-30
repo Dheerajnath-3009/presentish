@@ -15,7 +15,8 @@ export interface Settings {
 }
 export interface State {
   v: 1;
-  setup: { program: string; semester: number; batch: string; start: string; end: string } | null;
+  /** `tt` names the college timetable the classes came from. */
+  setup: { program: string; semester: number; batch: string; start: string; end: string; tt?: string } | null;
   subjects: Subject[]; slots: Slot[]; extras: Extra[];
   marks: Record<string, Status>;
   holidays: Record<string, string>;

@@ -5,9 +5,10 @@ import { planVerdict, reminders, shareText, subjectHero, todayHero, verdict } fr
 import { addDays, clock, clock12, dow, longDate, mondayOf } from '../src/core/date';
 import { derive, planSkip } from '../src/core/derive';
 import { canMissByEnd, canSkip, mustAttend, ok, pctText } from '../src/core/maths';
+import fixture from './fixture.json';
 import { emptyState, type State } from '../src/core/types';
 
-const tpl = A.timetables.templates.find((t) => t.id === 'odd_2026_27_bcs_3_b1')!;
+const tpl = fixture as unknown as A.Template; // one of last semester's timetables
 const start = (): State => { const s = A.startSemester(emptyState(), tpl); return { ...s, setup: { ...s.setup!, start: '2026-07-27', end: '2026-11-20' } }; };
 const at = (date: string, time = '11:30') => ({ date, time });
 const wed = at('2026-10-07');
@@ -152,20 +153,34 @@ describe('every shipped timetable', () => {
   it('loads with sane classes', () => {
     for (const t of A.timetables.templates) {
       const s = A.startSemester(emptyState(), t), d = derive(s, at(A.timetables.start, '07:00'));
-      expect(d.items.length).toBeGreaterThan(50); expect(s.slots.every((x) => x.start < x.end && s.subjects.some((u) => u.id === x.subjectId))).toBe(true);
+      expect(d.items.length).toBeGreaterThan(45); expect(s.slots.every((x) => x.start < x.end && s.subjects.some((u) => u.id === x.subjectId))).toBe(true);
       expect(fromBackup(toBackup(s))).toEqual(s);
     }
   });
 });
 
-describe('times that depend on the batch', () => {
+describe('the even semester 2026-27 timetable', () => {
   const of = (sem: number, prog: string) => A.startSemester(emptyState(), A.timetables.templates.find((t) => t.semester === sem && t.program === prog)!);
-  it('flags only the classes that differ between batches, and never a lecture', () => {
-    const s = of(3, 'BCS'), g = A.guesses(s, A.timetables.start);
-    expect(g.length).toBe(4);
+  const day = (s: State, date: string) => derive(s, at(A.timetables.start, '07:00')).byDate.get(date)?.map((i) => `${i.subject.code} ${i.kind} ${i.start}-${i.end}${i.guess ? '?' : ''}`);
+  it('matches the PDF where checked by eye', () => {
+    expect(day(of(2, 'BCS'), '2026-12-31')).toEqual(['HWS L 11:00-11:55', 'EES L 12:00-12:55']);
+    expect(day(of(4, 'IMT'), '2027-01-01')).toEqual(['TOC L 09:00-09:55', 'OS L 10:00-10:55', 'GT L 14:00-14:55', 'CN L 15:00-15:55', 'S&S L 16:00-16:55']);
+    expect(day(of(4, 'BCS'), '2027-01-07')).toEqual(['CN P 09:00-10:55?', 'SE P 11:00-12:55?', 'E&I L 15:00-15:55']);
+    expect(day(of(6, 'BEE'), '2027-01-04')).toEqual(['IOTA L 09:00-09:55', 'RFCD L 10:00-10:55', 'MES L 11:00-11:55', 'DC L 12:00-12:55', 'RFCD P 14:00-15:55', 'DTR L 16:00-16:55']);
+    expect(day(of(10, 'IMT'), '2027-01-01')).toEqual(['DL L 15:00-15:55', 'DIS L 16:00-16:55']);
+  });
+  it('marks lab and tutorial times printed for one group only, never a lecture', () => {
+    const s = of(4, 'BCS');
+    expect(A.guesses(s, A.timetables.start).length).toBe(4);
     for (const t of A.timetables.templates) expect(A.guesses(of(t.semester, t.program), A.timetables.start).filter((x) => x.kind === 'L')).toEqual([]);
-    expect(A.guesses(of(5, 'BEE'), A.timetables.start)).toEqual([]);
+    expect(A.guesses(of(4, 'BEE'), A.timetables.start)).toEqual([]);
     expect(A.guesses(A.confirmTimes(s), A.timetables.start)).toEqual([]);
     expect(readState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+  it('spots a phone that still has the test classes', () => {
+    const s = of(4, 'BCS');
+    expect(A.onTestClasses(s)).toBe(false);
+    expect(A.onTestClasses({ ...s, setup: { ...s.setup!, tt: undefined } })).toBe(true);
+    expect(A.onTestClasses(emptyState())).toBe(false);
   });
 });

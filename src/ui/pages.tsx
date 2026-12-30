@@ -8,7 +8,7 @@ import type { Comp } from '../core/derive';
 import { pctText } from '../core/maths';
 import { compKey, KIND, KINDS, kindMany, type Kind, type Status } from '../core/types';
 import { getNow, getState, update, useApp } from '../store';
-import { shareFile, shareText } from '../platform';
+import { save, shareFile, shareText } from '../platform';
 import { Bar, Big, Confetti, Face, Field, Group, Icon, IconButton, Pills, Streak, Switch, toast } from './kit';
 import { back, backTo, go, showDay } from './nav';
 import { drawCard } from './share-card';
@@ -18,16 +18,17 @@ const Page = ({ children, icon = 'back', extra, cls = '' }: { children: Componen
 );
 const statusText: Record<Status, string> = { P: 'Present', A: 'Absent', C: 'Cancelled' };
 
-export function Setup({ again }: { again?: boolean }) {
+/** First launch, a new semester (`again`), or moving from the test classes to the real timetable (`real`). */
+export function Setup({ again, real }: { again?: boolean; real?: boolean }) {
   const all = A.timetables.templates;
   const [sem, setSem] = useState<number | null>(null);
   const [prog, setProg] = useState<string | null>(null);
   const uniq = <T,>(xs: T[]) => [...new Set(xs)];
   const progs = uniq(all.filter((t) => t.semester === sem).map((t) => t.program));
-  // Only semester and branch are asked. Where the timetable has several batches, the first one is used.
   const t = all.find((x) => x.semester === sem && x.program === prog);
   const finish = () => {
     if (!t) return;
+    if (real) save(JSON.stringify(getState()), 'before-real-timetable'); // a copy, in case someone wants it back
     update((s) => A.startSemester(s, t));
     backTo(0); showDay(null);
     if (getNow().date > A.timetables.start) go({ name: 'totals', first: true });
@@ -36,11 +37,12 @@ export function Setup({ again }: { again?: boolean }) {
     <div class="screen setup safe">
       {again && <div class="pagebar"><IconButton n="x" label="Close" onClick={back} /></div>}
       <main class="pad form">
-        <div class="split"><h1>Which classes are yours?</h1><Face mood="happy" size={92} /></div>
+        <div class="split"><h1>{real ? 'The real timetable is out' : 'Which classes are yours?'}</h1><Face mood="happy" size={92} /></div>
+        {real && <p>Pick your semester and branch again. The test classes go away, and so does anything you marked on them. Your settings stay.</p>}
         <Group label="Semester"><Pills label="Semester" cols={5} options={uniq(all.map((x) => x.semester)).sort((x, y) => x - y).map((v) => ({ v, t: String(v) }))} value={sem} onPick={(v) => { setSem(v); setProg(null); }} /></Group>
         {sem !== null && <Group label="Branch"><Pills label="Branch" cols={progs.some((x) => x.length > 6) ? 2 : 3} options={progs.map((v) => ({ v, t: v }))} value={prog} onPick={setProg} /></Group>}
         {again && <p>This replaces your subjects, classes and attendance. Save a backup first if you want to keep them.</p>}
-        <div class="foot"><Big kind="white" disabled={!t} onClick={finish}>Show my classes</Big><p class="center">{A.timetables.test ? 'Test classes for now: last semester’s timetable, until the new one is out.' : 'No sign-in. Everything stays on this iPhone.'}</p></div>
+        <div class="foot"><Big kind="white" disabled={!t} onClick={finish}>Show my classes</Big><p class="center">{A.timetables.test ? 'Test classes for now, until the real timetable is out.' : 'No sign-in. Everything stays on this iPhone.'}</p></div>
       </main>
     </div>
   );
@@ -256,7 +258,7 @@ export function Timetable() {
   return (
     <Page>
       <h1>Timetable</h1>
-      <p class="mute">{u.program}, semester {u.semester}. Tap a class to change it from today on.</p>
+      <p class="mute">{u.program}, semester {u.semester}. Tap a class to change it from today on.{A.timetables.endGuess && u.tt === A.timetables.id && u.end === A.timetables.end ? ' The college hasn’t given an end date, so ours is a guess.' : ''}</p>
       <div class="two"><Field label="Semester starts"><input type="date" value={u.start} onChange={(e) => set('start', e.currentTarget.value)} /></Field><Field label="Semester ends"><input type="date" value={u.end} onChange={(e) => set('end', e.currentTarget.value)} /></Field></div>
       {unsure > 0 && <div class="check"><b>{unsure} {unsure === 1 ? 'time needs' : 'times need'} a check</b><p>Labs and tutorials run at different times for each batch. Tap the ones marked Check to fix them.</p><button type="button" onClick={() => update(A.confirmTimes)}>These times are right</button></div>}
       {[1, 2, 3, 4, 5, 6, 0].map((w) => { const xs = live.filter((x) => x.day === w).sort((a, b) => a.start.localeCompare(b.start)); return xs.length > 0 && <section key={w}><h2>{DAYS[w]}</h2>{xs.map((x) => <button type="button" class="line" key={x.id} onClick={() => go({ name: 'class', slotId: x.id, weekly: true })}><b>{s.subjects.find((y) => y.id === x.subjectId)?.code} <small>{KIND[x.kind]}</small></b><span>{x.guess && <em class="tag">Check</em>}{clock(x.start)} to {clock(x.end)}</span></button>)}</section>; })}

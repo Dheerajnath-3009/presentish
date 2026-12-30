@@ -18,10 +18,10 @@ export function readState(raw: unknown): State {
   const out = emptyState();
   if (x.setup) {
     const u = rec(x.setup);
-    need(isDate(u.start) && isDate(u.end) && u.start <= u.end && str(u.program) && count(u.semester) && str(u.batch));
+    need(isDate(u.start) && isDate(u.end) && u.start <= u.end && str(u.program) && count(u.semester) && str(u.batch) && (u.tt === undefined || str(u.tt)));
     // Guards the day-by-day loop against an absurd range.
     need(Date.parse(u.end) - Date.parse(u.start) < 400 * 86400000);
-    out.setup = { program: u.program, semester: u.semester, batch: u.batch, start: u.start, end: u.end };
+    out.setup = { program: u.program, semester: u.semester, batch: u.batch, start: u.start, end: u.end, ...(u.tt ? { tt: u.tt } : {}) };
   }
   out.subjects = arr(x.subjects).map((s: any) => { need(str(s.id) && str(s.code) && typeof s.name === 'string' && (s.target === undefined || inTarget(s.target))); return s; });
   const cls = (c: any) => { need(str(c.id) && str(c.subjectId) && KINDS.includes(c.kind) && isTime(c.start) && isTime(c.end)); return c; };
