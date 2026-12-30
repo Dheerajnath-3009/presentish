@@ -1,7 +1,7 @@
 // The words that change with the "Jokes and slang" switch, and the logic that picks them.
 import { clock, clockShort, DAYS, dow, longDate, minusMinutes, toLocalDate, type Now } from './date';
-import type { Comp, Derived, Item, PlanRow } from './derive';
-import { pctText } from './maths';
+import { planOf, type Comp, type Derived, type Item, type PlanRow } from './derive';
+import { ok, pctText } from './maths';
 import { compKey, KIND, kindMany, type State } from './types';
 
 export type Mood = 'chill' | 'worry' | 'happy';
@@ -30,10 +30,11 @@ export function todayHero(s: State, d: Derived, now: Now, date: string): Hero {
   }
   const open = items.filter((i) => !i.status && !i.inTotals);
   if (date > now.date) {
-    const live = items.filter((i) => i.status !== 'C').length;
-    return live
-      ? { title: `${plural(live, 'class', 'classes')} on ${DAYS[dow(date)]}`, sub: j ? 'Plot twist pending. You can mark it on the day.' : 'You can mark attendance on the day.', mood: 'happy' }
-      : { title: j ? 'Everything’s cancelled' : 'All classes cancelled', sub: `Nothing left ${day}.`, mood: 'chill' };
+    const live = items.filter((i) => i.plan !== 'C').length;
+    if (!live) return { title: j ? 'Everything’s cancelled' : 'All classes cancelled', sub: `Nothing left ${day}.`, mood: 'chill' };
+    const { rows } = planOf(d, date);
+    if (rows.length) return planVerdict(s, rows);
+    return { title: `${plural(live, 'class', 'classes')} on ${DAYS[dow(date)]}`, sub: j ? 'Thinking of skipping? Mark it and see the damage.' : 'Mark a class to see where it would take you.', mood: 'happy' };
   }
   const next = date === now.date ? open.find((i) => i.end > now.time) : undefined;
   if (next) return nextHero(compOf(d, next), next, j);
@@ -84,15 +85,22 @@ export function subjectHero(s: State, comps: Comp[]): Hero & { bold: string; bad
   return { title: j ? 'Main character attendance' : 'On track', bold: `You can skip ${list(skips.map((c) => `${c.skip} ${kindMany(c.kind, c.skip)}`))}.`, sub: j ? 'Don’t let it go to your head.' : '', mood: 'chill', bad: false };
 }
 
-export function planVerdict(s: State, days: string[], rows: PlanRow[]): Hero {
+/** What you would get for missing the classes you plan to miss on a day. */
+export function planVerdict(s: State, rows: PlanRow[]): Hero {
   const j = s.settings.jokes;
-  if (!days.length) return { title: j ? 'Go on, tempt me' : 'Pick a day', sub: 'Tap the days you’re thinking of skipping.', mood: 'happy' };
-  if (!rows.length) return { title: j ? 'Free day, bestie' : 'Nothing to miss', sub: 'You have no classes left to miss then.', mood: 'chill' };
   const fell = rows.filter((r) => !r.ok && (r.comp.ok || !r.comp.held)), low = rows.filter((r) => !r.ok && !r.comp.ok && r.comp.held);
   const name = (r: PlanRow) => label(r.comp);
   if (fell.length) return { title: j ? 'Be so for real' : 'Not a good idea', sub: `${fell.length > 3 ? `${fell.length} class types` : list(fell.map(name))} would drop below target${low.length ? ' too' : ''}.`, mood: 'worry' };
   if (low.length) return { title: j ? 'Bold of you' : 'Already below target', sub: `${low.length > 3 ? `${low.length} class types` : list(low.map(name))} would sink further.`, mood: 'worry' };
-  return { title: j ? 'Valid. Go live a little.' : 'You can afford it', sub: 'Everything stays at or above target.', mood: 'chill' };
+  return { title: j ? 'Valid. Go live a little.' : 'You can afford it', sub: 'Everything you’d miss stays at or above target.', mood: 'chill' };
+}
+/** The line under the name of a class on a day still to come. */
+export function aheadLine(d: Derived, i: Item): { text: string; bad: boolean } {
+  const c = compOf(d, i), x = d.ahead.get(i.key)!;
+  const nowText = c.held ? `${text(c.attended, c.held, c)} now, ` : '';
+  if (i.plan === 'C') return { text: 'Cancelled, so nothing changes', bad: false };
+  if (i.plan) return { text: nowText ? `${nowText}${text(x.a1, x.h1, c)} after this` : `${text(x.a1, x.h1, c)} after this`, bad: !ok(x.a1, x.h1, c.target) };
+  return { text: `Skip it and you’re at ${text(x.a0, x.h0 + 1, c)}`, bad: !ok(x.a0, x.h0 + 1, c.target) };
 }
 
 export function shareText(s: State, d: Derived): string {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-export type Tab = 'today' | 'subjects' | 'plan' | 'calendar';
+export type Tab = 'today' | 'subjects' | 'calendar';
 export type Route =
   | { name: 'settings' } | { name: 'totals'; first?: boolean } | { name: 'setup' } | { name: 'timetable' } | { name: 'share' }
   | { name: 'subject'; id: string } | { name: 'editSubject'; id?: string }

@@ -1,13 +1,14 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { Mood } from '../core/copy';
+import { pctText } from '../core/maths';
 import type { State } from '../core/types';
 import { getState, useApp } from '../store';
 import { getDepth, useNav } from './nav';
 
 const PATHS = {
   today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/>',
-  subjects: '<path d="M4 7h10M4 12h16M4 17h7"/>', plan: '<path d="M5 6l8 6-8 6zM18 6v12"/>',
+  subjects: '<path d="M4 7h10M4 12h16M4 17h7"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -28,6 +29,11 @@ export const FACES: Record<Mood, string> = {
   happy: `<g class="eyes"><circle cx="37" cy="48" r="5.5" fill="${INK}"/><circle cx="63" cy="48" r="5.5" fill="${INK}"/></g><path d="M35 62q15 17 30 0z" fill="${INK}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`,
 };
 export const HEAD = 'M50 6C78 6 94 24 94 52S78 95 50 95 6 80 6 52 22 6 50 6z';
+/** The percentage of a class type, as a ring that fills up. */
+export const Ring = ({ a, h, target, note }: { a: number; h: number; target: number; note?: string }) => {
+  const bad = h > 0 && a * 100 < target * h, len = 2 * Math.PI * 23;
+  return <span class={`ring ${bad ? 'bad' : ''}`}><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="23" /><circle class="fill" cx="28" cy="28" r="23" stroke-dasharray={`${h ? (len * a) / h : 0} ${len}`} transform="rotate(-90 28 28)" /></svg><b>{h ? pctText(a, h, target) : '–'}</b>{note && <small>{note}</small>}</span>;
+};
 /** The little face. Tap it and it jumps. */
 export function Face({ mood, size, white }: { mood: Mood; size: number; white?: boolean }) {
   const [n, poke] = useState(0);

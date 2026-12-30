@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone, so it opens with no internet. The build fills in the version and the file list.
-const CACHE = 'attendance-app-349f6bb7395a';
-const FILES = ["./assets/figtree-extra-wght-normal-C_w914Rl.woff2","./assets/figtree-latin-ext-wght-normal-Bvw4GXKz.woff2","./assets/figtree-latin-wght-normal-BotCrtXF.woff2","./assets/gabarito-extra-wght-normal-CnmPR7Oh.woff2","./assets/gabarito-latin-ext-wght-normal-M0s4hi9V.woff2","./assets/gabarito-latin-wght-normal-CvFBG7FT.woff2","./assets/index-BEjSc6AA.css","./assets/index-MHpoXcrL.js","./icon-180.png","./icon-192.png","./icon-512.png","./icon.svg","./","./manifest.webmanifest"];
+const CACHE = 'attendance-app-c86e4338ea34';
+const FILES = ["./assets/figtree-extra-wght-normal-C_w914Rl.woff2","./assets/figtree-latin-ext-wght-normal-Bvw4GXKz.woff2","./assets/figtree-latin-wght-normal-BotCrtXF.woff2","./assets/gabarito-extra-wght-normal-CnmPR7Oh.woff2","./assets/gabarito-latin-ext-wght-normal-M0s4hi9V.woff2","./assets/gabarito-latin-wght-normal-CvFBG7FT.woff2","./assets/index-BWuqJA7-.css","./assets/index-SFwGs-hs.js","./icon-180.png","./icon-192.png","./icon-512.png","./icon.svg","./","./manifest.webmanifest"];
 self.addEventListener('install', (e) => {
   // All files or none: a half-downloaded update never replaces a working version.
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/core/actions';
 import { fromBackup, readState, toBackup } from '../src/core/backup';
-import { planVerdict, reminders, shareText, subjectHero, todayHero, verdict } from '../src/core/copy';
+import { aheadLine, planVerdict, reminders, shareText, subjectHero, todayHero, verdict } from '../src/core/copy';
 import { addDays, clock, clock12, dow, longDate, mondayOf } from '../src/core/date';
-import { derive, planSkip } from '../src/core/derive';
+import { derive, planOf } from '../src/core/derive';
 import { canMissByEnd, canSkip, mustAttend, ok, pctText } from '../src/core/maths';
 import fixture from './fixture.json';
 import { emptyState, type State } from '../src/core/types';
@@ -69,11 +69,43 @@ describe('the round 2 design numbers', () => {
     expect(todayHero(s, d, wed, wed.date)).toMatchObject({ title: 'Skip PPL at 12, no cap', sub: 'You get one. Then it’s giving 74%.', mood: 'chill' });
     expect(todayHero({ ...s, settings: { ...s.settings, jokes: false } }, d, wed, wed.date).title).toBe('You can skip PPL at 12');
   });
-  it('plans a skip', () => {
-    const p = planSkip(d, wed, ['2026-10-08', '2026-10-09']);
-    expect(p.missed).toBe(8); expect([p.attended, p.held]).toEqual([164, 215]);
-    expect(p.rows.map((r) => [r.comp.key.slice(2), pctText(r.attended, r.held, 75)])).toEqual([['DAA|L', '66%'], ['DAA|P', '70%'], ['DS|L', '74%'], ['DBS|L', '75%'], ['ICEMV|L', '76%'], ['PPL|L', '77%'], ['COA|L', '80%']]);
-    expect(planVerdict(s, ['x'], p.rows).sub).toBe('DAA labs and DS lectures would drop below target too.');
+  it('plans a skip without touching the real numbers', () => {
+    const keys = ['2026-10-08', '2026-10-09'].flatMap((x) => d.byDate.get(x)!.map((i) => i.key));
+    const t = A.plan(s, keys, 'A'), e = derive(t, wed), p = planOf(e, '2026-10-09');
+    expect([e.attended, e.held]).toEqual([d.attended, d.held]); expect(e.comps.map((c) => c.attended)).toEqual(d.comps.map((c) => c.attended));
+    expect([p.attended, p.held]).toEqual([164, 215]);
+    expect(p.rows.map((r) => [r.comp.key.slice(2), pctText(r.attended, r.held, 75)])).toEqual(expect.arrayContaining([['DBS|L', '75%'], ['COA|L', '80%']]));
+    expect(todayHero(t, e, wed, '2026-10-09').sub).toBe(planVerdict(t, p.rows).sub);
+  });
+  it('agrees with marking the same classes for real once the days have passed', () => {
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 40; n++) {
+      let t = s;
+      const coming = derive(t, wed).items.filter((i) => i.date > wed.date && i.date <= '2026-10-23');
+      for (const i of coming) { const x = rnd(); if (x < 0.5) t = A.plan(t, [i.key], x < 0.25 ? 'A' : x < 0.4 ? 'P' : 'C'); }
+      const e = derive(t, wed), last = '2026-10-23';
+      let real = t;
+      // Today's classes still to come, and everything with no plan, count as attended.
+      for (const i of e.items) if (i.date >= wed.date && i.date <= last && !i.status && !i.inTotals && (i.date > wed.date || i.end > wed.time)) real = A.mark(real, i.key, i.plan ?? 'P');
+      const f = derive(real, at('2026-10-24', '08:00')), p = planOf(e, last);
+      expect([p.attended, p.held]).toEqual([f.attended, f.held]);
+      for (const c of e.comps) { const z = c.items.filter((i) => i.date <= last && e.ahead.has(i.key)).at(-1); if (z) { const q = e.ahead.get(z.key)!, g = f.comps.find((y) => y.key === c.key)!; expect([q.a1, q.h1]).toEqual([g.attended, g.held]); } }
+    }
+  });
+  it('carries tomorrow over to the next class, and asks once the day comes', () => {
+    const dbs = d.items.filter((i) => i.subject.code === 'DBS' && i.kind === 'L' && i.date > wed.date).slice(0, 2);
+    const t = A.plan(s, [dbs[0].key], 'A'), e = derive(t, wed), x = e.ahead.get(dbs[0].key)!, y = e.ahead.get(dbs[1].key)!;
+    expect([y.a0, y.h0]).toEqual([x.a1, x.h1]); expect(aheadLine(e, e.items.find((i) => i.key === dbs[0].key)!).text).toMatch(/^\d+% now, \d+% after this$/);
+    const later = derive(t, at(dbs[0].date, '23:00')), i = later.items.find((z) => z.key === dbs[0].key)!;
+    expect([i.status, i.plan]).toEqual([null, 'A']); expect(later.unmarked).toContain(i);
+    const done = A.confirmPlans(t, [i.key]); expect(done.marks[i.key]).toBe('A'); expect(done.plans).toEqual({});
+  });
+  it('keeps plans through edits and backups, and opens backups from before plans', () => {
+    const i = d.items.find((z) => z.date > wed.date && z.slotId)!, t = A.plan(s, [i.key], 'A');
+    expect(Object.values(A.editFrom(t, i.slotId!, i.date, { subjectId: i.subject.id, kind: i.kind, day: dow(i.date), start: '08:00', end: '08:55' }).plans)).toEqual(['A']);
+    expect(Object.values(A.editOnce(t, i.slotId!, i.date, { subjectId: i.subject.id, kind: i.kind, date: i.date, start: '08:00', end: '08:55' }).plans)).toEqual(['A']);
+    expect(A.deleteSubject(t, i.subject.id).plans).toEqual({}); expect(fromBackup(toBackup(t))).toEqual(t);
+    const { plans: _, ...before } = s; expect(readState(JSON.parse(JSON.stringify(before))).plans).toEqual({});
   });
   it('shares as text', () => expect(shareText(s, d)).toContain('DAA Lecture: 68% (19/28), attend next 8'));
 });

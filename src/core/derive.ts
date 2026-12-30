@@ -4,7 +4,11 @@ import { compKey, KINDS, type Kind, type State, type Status, type Subject } from
 
 export interface Item {
   key: string; date: string; subject: Subject; kind: Kind; start: string; end: string;
-  slotId?: string; extraId?: string; guess?: boolean; status: Status | null; holiday: boolean;
+  slotId?: string; extraId?: string; guess?: boolean; holiday: boolean;
+  /** What happened. Always empty on days still to come. */
+  status: Status | null;
+  /** What you mean to do, or meant to and have not confirmed. */
+  plan: Status | null;
   /** Before the typed-in totals start, so it is already part of them. */
   inTotals: boolean;
 }
@@ -18,7 +22,9 @@ export interface Comp {
   /** The day you are back at the target if you attend everything. */
   backOn: string | null;
 }
-export interface Derived { items: Item[]; byDate: Map<string, Item[]>; comps: Comp[]; attended: number; held: number; unmarked: Item[] }
+/** Where a class type stands just before (0) and after (1) a class, following your plans and attending whatever has no plan. */
+export interface Ahead { a0: number; h0: number; a1: number; h1: number }
+export interface Derived { ahead: Map<string, Ahead>; items: Item[]; byDate: Map<string, Item[]>; comps: Comp[]; attended: number; held: number; unmarked: Item[] }
 
 export const targetOf = (s: State, sub: Subject) => sub.target ?? s.settings.target;
 const isPast = (i: Item, now: Now) => i.date < now.date || (i.date === now.date && i.end <= now.time);
@@ -29,7 +35,7 @@ export function derive(s: State, now: Now): Derived {
   const items: Item[] = [];
   const before = s.base?.before ?? '';
   const mk = (key: string, date: string, subjectId: string, kind: Kind, start: string, end: string): Item => ({
-    key, date, subject: subs.get(subjectId)!, kind, start, end, status: s.marks[key] ?? null,
+    key, date, subject: subs.get(subjectId)!, kind, start, end, ...(date > now.date ? { status: null, plan: s.plans[key] ?? s.marks[key] ?? null } : { status: s.marks[key] ?? null, plan: s.marks[key] ? null : s.plans[key] ?? null }),
     holiday: date in s.holidays, inTotals: date < before,
   });
   if (s.setup) {
@@ -51,7 +57,7 @@ export function derive(s: State, now: Now): Derived {
     const k = compKey(i.subject.id, i.kind);
     (byComp.get(k) ?? byComp.set(k, []).get(k)!).push(i);
   }
-  const comps: Comp[] = [];
+  const comps: Comp[] = [], ahead: Derived['ahead'] = new Map();
   for (const subject of s.subjects) for (const kind of KINDS) {
     const key = compKey(subject.id, kind);
     const mine = byComp.get(key) ?? [];
@@ -63,7 +69,15 @@ export function derive(s: State, now: Now): Derived {
     const held = (base?.held ?? 0) + live.filter((i) => i.status === 'P' || i.status === 'A').length;
     let streak = 0;
     for (const i of [...live].reverse()) { if (i.status === 'A') break; if (i.status === 'P') streak++; }
-    const upcoming = live.filter((i) => !i.status && !isPast(i, now));
+    const upcoming = live.filter((i) => !i.status && i.plan !== 'C' && !isPast(i, now));
+    let a = attended, h = held;
+    for (const i of live) {
+      // Over but not marked: only a plan says how it went.
+      if (i.status || (!i.plan && isPast(i, now))) continue;
+      const a1 = a + (!i.plan || i.plan === 'P' ? 1 : 0), h1 = h + (i.plan === 'C' ? 0 : 1);
+      ahead.set(i.key, { a0: a, h0: h, a1, h1 });
+      a = a1; h = h1;
+    }
     const need = mustAttend(attended, held, target);
     comps.push({
       key, subject, kind, target, attended, held, streak, items: mine, upcoming, need,
@@ -74,28 +88,27 @@ export function derive(s: State, now: Now): Derived {
     });
   }
   return {
-    items, byDate, comps,
+    items, byDate, comps, ahead,
     attended: comps.reduce((n, c) => n + c.attended, 0), held: comps.reduce((n, c) => n + c.held, 0),
     unmarked: items.filter((i) => !i.status && !i.holiday && !i.inTotals && isPast(i, now)),
   };
 }
 
-export interface PlanRow { comp: Comp; skipped: number; attended: number; held: number; ok: boolean }
-/** What each class type looks like after skipping `days` and attending everything else up to the last of them. */
-export function planSkip(d: Derived, now: Now, days: string[]) {
-  const last = [...days].sort().at(-1) ?? '';
-  let attended = d.attended, held = d.held, missed = 0;
+export interface PlanRow { comp: Comp; attended: number; held: number; ok: boolean }
+/** Where your plans leave you at the end of a day still to come: `rows` are the class types you plan to miss that day. */
+export function planOf(d: Derived, date: string) {
+  let attended = 0, held = 0;
   const rows: PlanRow[] = [];
   for (const comp of d.comps) {
-    let a = comp.attended, h = comp.held, skipped = 0;
-    for (const i of comp.upcoming) {
-      if (i.date > last || i.date < now.date) continue;
-      h++;
-      if (days.includes(i.date)) skipped++; else a++;
+    let a = comp.attended, h = comp.held, miss = false;
+    for (const i of comp.items) {
+      const x = i.date <= date && d.ahead.get(i.key);
+      if (!x) continue;
+      a = x.a1; h = x.h1;
+      if (i.date === date && i.plan === 'A') miss = true;
     }
-    attended += a - comp.attended; held += h - comp.held; missed += skipped;
-    if (skipped) rows.push({ comp, skipped, attended: a, held: h, ok: ok(a, h, comp.target) });
+    attended += a; held += h;
+    if (miss) rows.push({ comp, attended: a, held: h, ok: ok(a, h, comp.target) });
   }
-  rows.sort((x, y) => x.attended / x.held - y.attended / y.held);
-  return { rows, missed, attended, held };
+  return { rows, attended, held };
 }

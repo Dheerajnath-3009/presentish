@@ -4,7 +4,7 @@ import '@fontsource-variable/figtree/wght.css';
 import '@fontsource-variable/gabarito/wght.css';
 import './style.css';
 import { boot, loadFailed, saveFailed, useApp } from './store';
-import { Calendar, Plan, Subjects, TabBar, Today } from './ui/main-tabs';
+import { Calendar, Subjects, TabBar, Today } from './ui/main-tabs';
 import { ClassForm, Done, EditSubject, Holiday, Settings, Setup, Share, SubjectPage, Timetable, Totals } from './ui/pages';
 import { Toasts } from './ui/kit';
 import { back, useNav, type Route } from './ui/nav';
@@ -48,7 +48,7 @@ function App() {
   const [browsing, setBrowsing] = useState(!!s.setup);
   if (isIPhone && !installed && !browsing) return <div class="layer setup"><Install onSkip={() => setBrowsing(true)} /></div>;
   if (!s.setup || onTestClasses(s)) return <div class="layer setup"><Setup real={!!s.setup} /></div>;
-  const T = { today: <Today day={day} />, subjects: <Subjects />, plan: <Plan />, calendar: <Calendar /> }[tab];
+  const T = { today: <Today day={day} />, subjects: <Subjects />, calendar: <Calendar /> }[tab];
   return <>
     <div class="layer" key={tab + (day ?? '')} inert={stack.length > 0}>{T}<TabBar on={tab} /></div>
     {stack.map((r, i) => <div class={`layer over r-${r.name}`} key={`${i}${JSON.stringify(r)}`} inert={i < stack.length - 1}><Show r={r} /></div>)}

@@ -27,7 +27,7 @@ export function readState(raw: unknown): State {
   const cls = (c: any) => { need(str(c.id) && str(c.subjectId) && KINDS.includes(c.kind) && isTime(c.start) && isTime(c.end)); return c; };
   out.slots = arr(x.slots).map((c: any) => { cls(c); need(c.day >= 0 && c.day <= 6 && (!c.from || isDate(c.from)) && (!c.until || isDate(c.until)) && (!c.ex || arr(c.ex).every(isDate)) && (c.guess === undefined || c.guess === true)); return c; });
   out.extras = arr(x.extras).map((c: any) => { cls(c); need(isDate(c.date)); return c; });
-  out.marks = rec(x.marks); need(Object.values(out.marks).every((m) => m === 'P' || m === 'A' || m === 'C'));
+  for (const k of ['marks', 'plans'] as const) { out[k] = rec(x[k] ?? (k === 'plans' ? {} : null)); need(Object.values(out[k]).every((m) => m === 'P' || m === 'A' || m === 'C')); }
   out.holidays = rec(x.holidays); need(Object.entries(out.holidays).every(([d, name]) => isDate(d) && typeof name === 'string'));
   if (x.base) {
     const b = rec(x.base);

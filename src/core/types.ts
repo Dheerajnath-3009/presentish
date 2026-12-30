@@ -19,6 +19,8 @@ export interface State {
   setup: { program: string; semester: number; batch: string; start: string; end: string; tt?: string } | null;
   subjects: Subject[]; slots: Slot[]; extras: Extra[];
   marks: Record<string, Status>;
+  /** What you mean to do on days still to come. Never counted; you confirm it once the class is over. */
+  plans: Record<string, Status>;
   holidays: Record<string, string>;
   /** Typed-in totals. They cover every class before `before`; marks from that day on are added to them. */
   base: { before: string; totals: Record<string, Total> } | null;
@@ -26,6 +28,6 @@ export interface State {
 }
 export const defaultSettings: Settings = { target: 75, jokes: true, look: 'auto', daily: false, dailyAt: '18:00', warn: false, asked: false };
 export const emptyState = (): State => ({
-  v: 1, setup: null, subjects: [], slots: [], extras: [], marks: {}, holidays: {}, base: null, settings: { ...defaultSettings },
+  v: 1, setup: null, subjects: [], slots: [], extras: [], marks: {}, plans: {}, holidays: {}, base: null, settings: { ...defaultSettings },
 });
 export const compKey = (subjectId: string, kind: Kind) => `${subjectId}|${kind}`;
